@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+platformio.local*.ini
+# Wi-Fi and broker credentials
+include/secrets.h
+secret/
