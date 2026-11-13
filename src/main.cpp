@@ -74,10 +74,43 @@ static void start_radio() {
 		RROBS_FREQ_HZ / 1e6, (unsigned long)(RROBS_BW_HZ / 1000), RROBS_SF, RROBS_CR, RROBS_SYNC_WORD);
 }
 
+// Why the last attempt to join failed (ESP-IDF wifi_err_reason_t)
+static volatile uint8_t wifi_fail_reason = 0;
+
+static const char* wifi_reason_text(uint8_t r) {
+	switch (r) {
+	case 2:   return "auth expired";
+	case 15:  return "4-way handshake timeout (wrong password?)";
+	case 201: return "network not found (name wrong, out of range, or 5 GHz only)";
+	case 202: return "authentication failed (wrong password?)";
+	case 203: return "association failed";
+	case 204: return "handshake timeout (wrong password?)";
+	case 205: return "connection failed";
+	default:  return "see ESP-IDF wifi_err_reason_t";
+	}
+}
+
 static void start_wifi() {
 	WiFi.mode(WIFI_STA);
 	WiFi.setSleep(false);          // mains-powered: favour latency over power
 	WiFi.setAutoReconnect(true);
+	WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+		wifi_fail_reason = info.wifi_sta_disconnected.reason;
+	}, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+
+	// Say whether the network is visible before trying: the ESP32 has 2.4 GHz only
+	int n = WiFi.scanNetworks();
+	bool seen = false;
+	for (int i = 0; i < n; i++) {
+		if (WiFi.SSID(i) == RROBS_WIFI_SSID) {
+			Serial.printf("Wi-Fi: network found, channel %d, RSSI %d dBm\n", WiFi.channel(i), WiFi.RSSI(i));
+			seen = true;
+			break;
+		}
+	}
+	if (!seen) Serial.printf("Wi-Fi: network not seen in a scan of %d networks (2.4 GHz only)\n", n);
+	WiFi.scanDelete();
+
 	WiFi.begin(RROBS_WIFI_SSID, RROBS_WIFI_PASSWORD);
 	configTzTime("UTC0", "pool.ntp.org", "time.google.com");
 	Serial.printf("Wi-Fi: connecting to %s\n", RROBS_WIFI_SSID);
@@ -152,6 +185,15 @@ void loop() {
 	}
 
 	bool up = WiFi.status() == WL_CONNECTED;
+	static uint32_t last_wifi_note = 0;
+	if (!up && now - last_wifi_note >= 15000) {
+		last_wifi_note = now;
+		if (wifi_fail_reason)
+			Serial.printf("Wi-Fi: still not connected, last failure %u: %s\n", wifi_fail_reason,
+				wifi_reason_text(wifi_fail_reason));
+		else
+			Serial.println("Wi-Fi: still not connected");
+	}
 	if (up != wifi_up) {
 		wifi_up = up;
 		if (up) Serial.printf("Wi-Fi: connected, %s, RSSI %d dBm\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
