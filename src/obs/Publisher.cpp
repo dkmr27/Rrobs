@@ -50,9 +50,13 @@ void Publisher::on_event(void* arg, esp_event_base_t, int32_t id, void* data) {
 		break;
 	case MQTT_EVENT_ERROR: {
 		esp_mqtt_event_handle_t e = static_cast<esp_mqtt_event_handle_t>(data);
-		if (e && e->error_handle && e->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED)
+		if (!e || !e->error_handle) break;
+		if (e->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED)
 			Serial.printf("%sbroker refused the connection (code %d): check user and password\n",
 				TAG_FMT, e->error_handle->connect_return_code);
+		else if (e->error_handle->error_type == MQTT_ERROR_TYPE_TCP_TRANSPORT)
+			Serial.printf("%scannot reach the broker at %s: check the address, firewall, and that this "
+				"Wi-Fi network can reach it (guest networks are often isolated)\n", TAG_FMT, p->_cfg.uri);
 		break;
 	}
 	default:
