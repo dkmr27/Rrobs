@@ -20,5 +20,9 @@
 // #define RROBS_LAT -33.0
 // #define RROBS_LON 151.0
 
+// Optional: channel report (noise floor, utilisation) interval in seconds,
+// 60 to 600 (default 60).
+// #define RROBS_CHAN_INTERVAL_S 60
+
 // Optional: topic prefix (default rradmon/v1).
 // #define RROBS_MQTT_PREFIX "rradmon/v1"

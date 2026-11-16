@@ -107,16 +107,16 @@ void Publisher::rx(const uint8_t* frame, size_t len, float rssi, float snr) {
 	size_t b64len = 0;
 	if (mbedtls_base64_encode((unsigned char*)b64, sizeof(b64), &b64len, frame, len) != 0) return;
 	b64[b64len] = 0;
-	char ts[32], radio[96];
+	// No radio settings: the topic's network and the status carry them.
+	char ts[32];
 	int have_ts = timestamp(ts, sizeof(ts));
-	radio_json(radio, sizeof(radio));
-	char json[768];
+	char json[640];
 	int n = snprintf(json, sizeof(json),
-		"{\"v\":1,\"observer\":\"%s\",\"seq\":%llu,%s%s%s\"radio\":%s,\"rssi\":%.1f,\"snr\":%.2f,"
+		"{\"v\":1,\"observer\":\"%s\",\"seq\":%llu,%s%s%s\"rssi\":%.1f,\"snr\":%.2f,"
 		"\"len\":%u,\"frame\":\"%s\"}",
 		_cfg.observer, (unsigned long long)seq,
 		have_ts ? "\"t_obs\":\"" : "", have_ts ? ts : "", have_ts ? "\"," : "",
-		radio, rssi, snr, (unsigned)len, b64);
+		rssi, snr, (unsigned)len, b64);
 	if (n > 0 && n < (int)sizeof(json)) publish("rx", json, n, 1, false);
 }
 

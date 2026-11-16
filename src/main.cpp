@@ -24,7 +24,13 @@
 #define RROBS_MQTT_PREFIX "rradmon/v1"
 #endif
 
-static const uint32_t CHAN_INTERVAL_MS = 15000;
+// Channel report interval, 1 to 10 minutes (RROBS_CHAN_INTERVAL_S).
+#ifndef RROBS_CHAN_INTERVAL_S
+#define RROBS_CHAN_INTERVAL_S 60
+#endif
+static_assert(RROBS_CHAN_INTERVAL_S >= 60 && RROBS_CHAN_INTERVAL_S <= 600,
+	"RROBS_CHAN_INTERVAL_S must be from 60 to 600 seconds");
+static const uint32_t CHAN_INTERVAL_MS = RROBS_CHAN_INTERVAL_S * 1000UL;
 static const uint32_t STATUS_INTERVAL_MS = 60000;
 static const uint32_t RSSI_SAMPLE_MS = 100;
 static const uint32_t LED_BLINK_MS = 40;
