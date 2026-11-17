@@ -15,6 +15,7 @@
 #include "board/Board.h"
 #include "console/Cli.h"
 #include "display/Display.h"
+#include "net/Web.h"
 #include "obs/ChannelStats.h"
 #include "obs/Publisher.h"
 #include "radio/Radio.h"
@@ -215,6 +216,20 @@ static void fill_display(display::Snapshot& d) {
 	d.last_age_s = (millis() - last_rx_ms) / 1000;
 	d.last_rssi = last_rssi;
 	d.last_snr = last_snr;
+	d.mdns = web::mdns_name();
+	d.setup = web::setup_active();
+	d.setup_ssid = web::setup_ssid();
+	d.setup_pass = web::setup_pass();
+}
+
+static void start_setup() { web::start_setup(); }
+
+// Holding the PRG button for 5 s opens the setup network
+static void check_button(uint32_t now) {
+	static uint32_t pressed_at = 0;
+	if (!board.button_pressed()) { pressed_at = 0; return; }
+	if (!pressed_at) pressed_at = now | 1;
+	else if (now - pressed_at >= 5000 && !web::setup_active()) start_setup();
 }
 
 void setup() {
@@ -229,8 +244,12 @@ void setup() {
 	start_radio();
 	cli::begin(radio, print_status);
 	display::begin(settings::current.display_min, fill_display);
+	web::begin(print_status);
 	if (wifi_configured()) start_wifi();
-	else Serial.println("Wi-Fi: not configured; set wifi.ssid and wifi.pass on this console");
+	else {
+		Serial.println("Wi-Fi: not configured; set wifi.ssid and wifi.pass on this console, or use the setup network");
+		start_setup();
+	}
 	if (!mqtt_configured()) Serial.println("MQTT: not configured; set mqtt.uri on this console");
 	Serial.println("Type help for the console commands.");
 }
@@ -241,6 +260,9 @@ void loop() {
 	uint32_t now = millis();
 
 	cli::poll();
+	check_button(now);
+	web::loop();
+	display::hold(web::setup_active());
 	display::update();
 
 	switch (radio->poll()) {
@@ -256,7 +278,7 @@ void loop() {
 
 	bool up = wifi_configured() && WiFi.status() == WL_CONNECTED;
 	static uint32_t last_wifi_note = 0;
-	if (wifi_configured() && !up && now - last_wifi_note >= 15000) {
+	if (wifi_configured() && !up && !web::setup_active() && now - last_wifi_note >= 15000) {
 		last_wifi_note = now;
 		if (wifi_fail_reason)
 			Serial.printf("Wi-Fi: still not connected, last failure %u: %s\n", wifi_fail_reason,
@@ -266,7 +288,10 @@ void loop() {
 	}
 	if (up != wifi_up) {
 		wifi_up = up;
-		if (up) Serial.printf("Wi-Fi: connected, %s, RSSI %d dBm\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
+		if (up) {
+			Serial.printf("Wi-Fi: connected, %s, RSSI %d dBm\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
+			web::on_connected();
+		}
 		else Serial.println("Wi-Fi: disconnected, retrying");
 	}
 	// The MQTT client reconnects by itself once started

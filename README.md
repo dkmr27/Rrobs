@@ -37,7 +37,8 @@ pio run -e heltec_v3_sx1262 -t upload --upload-port COMx
 pio device monitor -p COMx
 ```
 
-Then set it up on the serial console (below). Nothing needs to be compiled in.
+Then set it up from a phone (setup mode, below) or on the serial console.
+Nothing needs to be compiled in.
 
 Optionally, build defaults in so a freshly flashed board needs no setup: copy
 `include/secrets.example.h` to `include/secrets.h` and fill in Wi-Fi and the
@@ -74,12 +75,14 @@ reboot
 | `set id <id>`, `set id default` | Observer id; the default is `rrobs-` plus the last six hex digits of the MAC address |
 | `set wifi.ssid`, `set wifi.pass` | Wi-Fi network (2.4 GHz only). Without a network name Rrobs stays off Wi-Fi. |
 | `set mqtt.uri`, `set mqtt.user`, `set mqtt.pass`, `set mqtt.prefix` | Broker: `mqtt://`, `mqtts://`, `ws://` or `wss://`; prefix default `rradmon/v1` |
+| `set web.pass <password>` | Password for the settings web page on your network (user `admin`); empty: settings can be changed there only in setup mode |
 | `set radio <MHz>,<kHz>,<SF>,<CR>` | Channel, checked against the radio chip |
 | `set sync <hex>`, `set preamble <n>`, `set rxboost on\|off` | Sync word (Reticulum 0x12), preamble (18), SX126x boosted receive gain |
 | `set position <lat>,<lon>`, `set position off` | Observer position, published in its status |
 | `set chan <seconds>` | Channel report interval, 60 to 600 (or `1m` to `10m`) |
 | `set display <minutes>`, `set display on\|off` | How long the screen stays on after boot or a press of the PRG button (default 5 minutes); `on` keeps it on, `off` keeps it dark |
 | `screen` | Prints what the display shows |
+| `setup` | Opens the setup Wi-Fi network, as holding the PRG button for 5 s does |
 | `log on\|off` | The per-frame and per-minute log lines, until reboot |
 | `reboot` | Restart with the saved settings |
 | `reset` | Delete all saved settings (type it twice); the build defaults apply after a reboot |
@@ -87,12 +90,33 @@ reboot
 A value is the rest of the line, so Wi-Fi names and passwords may contain
 spaces; leave it empty to clear the setting. Passwords are echoed as `*`.
 
+## Setup mode and web page
+
+With no Wi-Fi network set, Rrobs opens its own network, `Rrobs-setup-XXXX`,
+with a random password shown on the display and the console. Join it from a
+phone; the settings page opens (or browse to `http://192.168.4.1`). Choose
+your network, fill in the broker, save and reboot. Hold the PRG button for 5
+seconds (or type `setup`) to open setup mode again later; it closes after 30
+minutes once Rrobs is on its network, and at the next reboot.
+
+On your network, Rrobs answers at `http://<observer id>.local` (mDNS) and at
+its IP address:
+
+- `/`: status, open to anyone on the network
+- `/settings`: the same settings as the console, with user `admin` and the
+  `web.pass` password. Until a web password is set the settings page is off
+  there, so set one in setup mode or on the console first.
+
+Passwords are never shown or sent back; leave a password field empty to keep
+it. A form with a mistake saves nothing. The page is plain HTTP, so use a web
+password you use nowhere else.
+
 ## Display
 
 The Heltec V3's OLED shows:
 
 ```
-rrobs-ec4088          observer id
+rrobs-ec4088.local    mDNS name (the observer id if too long)
 192.168.1.42 -52      IP address and Wi-Fi RSSI
 MQTT connected
 925.875 MHz SX1262    channel
@@ -113,6 +137,8 @@ button to wake it.
 | `src/settings/Settings.*` | Settings in flash (NVS) over build defaults |
 | `src/console/Cli.*` | Serial console |
 | `src/display/Display.*` | OLED status screen (adapted from Rrptr) |
+| `src/net/Web.*` | Web page, setup network, mDNS |
+| `src/settings/Edit.cpp` | Setting checks shared by the console and the web page |
 | `src/obs/Publisher.*` | MQTT messages (ESP-IDF MQTT client: QoS 1, last will, reconnect, TLS and WebSockets by URI) |
 | `src/obs/ChannelStats.*` | Noise floor and utilisation |
 | `src/board/ObsBoard.cpp` | ESP32 board services |
@@ -120,7 +146,6 @@ button to wake it.
 
 ## Planned
 
-- Wi-Fi setup page and mDNS
 - Direct USB connection to `rradmon observe` (RNode protocol), and nRF52 boards
 - More boards (the radio code already supports LR1121 and LR2021)
 

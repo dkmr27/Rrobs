@@ -31,6 +31,9 @@
 #ifndef RROBS_MQTT_PREFIX
 #define RROBS_MQTT_PREFIX "rradmon/v1"
 #endif
+#ifndef RROBS_WEB_PASSWORD
+#define RROBS_WEB_PASSWORD ""
+#endif
 #ifndef RROBS_OBSERVER_ID
 #define RROBS_OBSERVER_ID ""
 #endif
@@ -65,6 +68,7 @@ Settings defaults() {
 	copy(s.mqtt_user, sizeof(s.mqtt_user), RROBS_MQTT_USER);
 	copy(s.mqtt_pass, sizeof(s.mqtt_pass), RROBS_MQTT_PASSWORD);
 	copy(s.mqtt_prefix, sizeof(s.mqtt_prefix), RROBS_MQTT_PREFIX);
+	copy(s.web_pass, sizeof(s.web_pass), RROBS_WEB_PASSWORD);
 	s.freq_hz = RROBS_FREQ_HZ;
 	s.bw_hz = RROBS_BW_HZ;
 	s.sf = RROBS_SF;
@@ -102,6 +106,7 @@ void load() {
 	load_string(p, "muser", s.mqtt_user, sizeof(s.mqtt_user));
 	load_string(p, "mpass", s.mqtt_pass, sizeof(s.mqtt_pass));
 	load_string(p, "mprefix", s.mqtt_prefix, sizeof(s.mqtt_prefix));
+	load_string(p, "webpass", s.web_pass, sizeof(s.web_pass));
 	s.freq_hz = p.getUInt("freq", s.freq_hz);
 	s.bw_hz = p.getUInt("bw", s.bw_hz);
 	s.sf = p.getUChar("sf", s.sf);

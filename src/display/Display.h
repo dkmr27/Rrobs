@@ -30,6 +30,10 @@ namespace display {
 		bool     has_last;
 		uint32_t last_age_s;
 		float    last_rssi, last_snr;
+		const char* mdns;           // name without .local, or empty
+		bool     setup;             // setup network open
+		const char* setup_ssid;
+		const char* setup_pass;
 	};
 
 #if defined(BOARD_HAS_DISPLAY) && BOARD_HAS_DISPLAY
@@ -39,12 +43,15 @@ namespace display {
 	// Redraws if anything shown has changed; call from loop()
 	void update();
 	bool present();
+	// While held, the screen stays on (setup mode)
+	void hold(bool on);
 	// The screen's text, for the console's `screen`
 	void print_text(Print& out);
 #else
 	inline void begin(int16_t, void (*)(Snapshot&)) {}
 	inline void update() {}
 	inline bool present() { return false; }
+	inline void hold(bool) {}
 	inline void print_text(Print& out) { out.print("no display\r\n"); }
 #endif
 }

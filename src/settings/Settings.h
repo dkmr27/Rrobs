@@ -13,6 +13,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
+class Radio;
+
 struct Settings {
 	char     id[65];            // observer id; empty: rrobs-<MAC>
 	char     wifi_ssid[33];
@@ -21,6 +23,7 @@ struct Settings {
 	char     mqtt_user[65];
 	char     mqtt_pass[65];
 	char     mqtt_prefix[65];
+	char     web_pass[65];      // the web page's password while on the network; empty: read-only page
 	uint32_t freq_hz;
 	uint32_t bw_hz;
 	uint8_t  sf, cr, sync;
@@ -60,6 +63,14 @@ namespace settings {
 	bool save_position(bool has, double lat, double lon);
 	bool save_chan_interval(uint16_t seconds);
 	bool save_display(int16_t minutes);
+
+	// Changes one setting by its console name (id, wifi.ssid, radio, ...) from
+	// text, after checking it. With check_only it only checks. On failure
+	// `err` says why, starting with the setting's name.
+	bool set(const char* name, const char* value, bool check_only, char* err, size_t err_size);
+	// The radio new radio settings are checked against
+	void attach_radio(Radio* radio);
+	bool valid_id(const char* id);
 
 	// Deletes every stored value; the defaults apply from the next boot
 	bool reset();

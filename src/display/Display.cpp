@@ -28,8 +28,11 @@ static int16_t timeout_min = 0;
 static char shown[200] = "";
 static bool screen_on = true;
 static uint32_t screen_on_at = 0;
+static bool held = false;
 
 bool present() { return found; }
+
+void hold(bool on) { held = on; }
 
 // Resets the panel (if the board can) and checks that it answers. Returns the
 // Wire error of the last attempt, 0 if it answered. Some panels do not answer
@@ -107,7 +110,23 @@ static void format(char* buf, size_t len) {
 	fill_fn(s);
 	char lines[8][COLS + 1];
 	memset(lines, 0, sizeof(lines));
-	snprintf(lines[0], sizeof(lines[0]), "%s", s.observer);
+	if (s.setup) {
+		snprintf(lines[0], sizeof(lines[0]), "Setup: join Wi-Fi");
+		snprintf(lines[1], sizeof(lines[1]), "%s", s.setup_ssid);
+		snprintf(lines[2], sizeof(lines[2]), "password %s", s.setup_pass);
+		snprintf(lines[3], sizeof(lines[3]), "then open");
+		snprintf(lines[4], sizeof(lines[4]), "http://192.168.4.1");
+		if (s.wifi == Snapshot::WIFI_UP) snprintf(lines[6], sizeof(lines[6]), "%s", s.ip);
+		snprintf(lines[7], sizeof(lines[7]), "rx %lu", (unsigned long)s.rx_frames);
+		int n = 0;
+		for (auto& l : lines) n += snprintf(buf + n, len - n, "%s\n", l);
+		return;
+	}
+	// The mDNS name says both the id and how to reach the page, when it fits
+	if (s.mdns && s.mdns[0] && strlen(s.mdns) + 6 <= (size_t)COLS)
+		snprintf(lines[0], sizeof(lines[0]), "%s.local", s.mdns);
+	else
+		snprintf(lines[0], sizeof(lines[0]), "%s", s.observer);
 	switch (s.wifi) {
 	case Snapshot::WIFI_OFF:        snprintf(lines[1], sizeof(lines[1]), "Wi-Fi not set"); break;
 	case Snapshot::WIFI_CONNECTING: snprintf(lines[1], sizeof(lines[1]), "Wi-Fi connecting"); break;
@@ -146,9 +165,10 @@ void print_text(Print& out) {
 }
 
 void update() {
-	if (!found || timeout_min < 0) return;
+	if (!found) return;
+	if (timeout_min < 0 && !held) { set_screen(false); return; }
 
-	if (board.button_pressed()) {
+	if (board.button_pressed() || held) {
 		screen_on_at = millis();
 		set_screen(true);
 	} else if (screen_on && timeout_min > 0 && millis() - screen_on_at >= timeout_min * 60000UL) {
