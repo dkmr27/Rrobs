@@ -29,6 +29,7 @@ struct Settings {
 	bool     has_position;
 	double   lat, lon;
 	uint16_t chan_interval_s;   // 60..600
+	int16_t  display_min;       // screen on for this long after a button press; 0 always, -1 never
 };
 
 namespace settings {
@@ -41,6 +42,7 @@ namespace settings {
 
 	constexpr uint16_t CHAN_INTERVAL_MIN_S = 60;
 	constexpr uint16_t CHAN_INTERVAL_MAX_S = 600;
+	constexpr int16_t  DISPLAY_MAX_MIN = 1440;
 
 	// Loads the stored values over the defaults. Call once at boot.
 	void load();
@@ -57,6 +59,7 @@ namespace settings {
 	bool save_rx_boost(bool on);
 	bool save_position(bool has, double lat, double lon);
 	bool save_chan_interval(uint16_t seconds);
+	bool save_display(int16_t minutes);
 
 	// Deletes every stored value; the defaults apply from the next boot
 	bool reset();

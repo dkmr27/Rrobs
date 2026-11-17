@@ -100,6 +100,9 @@ bool Publisher::publish(const char* kind, const char* json, int len, int qos, bo
 }
 
 void Publisher::rx(const uint8_t* frame, size_t len, float rssi, float snr) {
+	// Before begin() there is no observer id or client (Wi-Fi not up yet, or
+	// no broker set); a frame then is simply not published
+	if (!_client) return;
 	// The seq counts every frame offered, published or not, so Rradmon sees
 	// frames lost while the broker was unreachable as gaps.
 	uint64_t seq = ++_seq;
@@ -121,6 +124,7 @@ void Publisher::rx(const uint8_t* frame, size_t len, float rssi, float snr) {
 }
 
 void Publisher::chan(float util_short, float util_long, float rssi, float noise_floor) {
+	if (!_client) return;
 	char ts[32];
 	int have_ts = timestamp(ts, sizeof(ts));
 	char json[320];
@@ -133,6 +137,7 @@ void Publisher::chan(float util_short, float util_long, float rssi, float noise_
 }
 
 void Publisher::status(uint32_t rx_frames, uint32_t rx_errors, uint16_t battery_mv) {
+	if (!_client) return;
 	_last_rx = rx_frames;
 	_last_err = rx_errors;
 	_last_mv = battery_mv;

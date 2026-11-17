@@ -16,6 +16,7 @@ Changes made here after copying are listed below the file.
 | `src/board/Board.h`, `Board.cpp`, `RadioPins.h` | Board services and radio pin table |
 | `variants/heltec_v3_sx1262/board_config.h` | Heltec V3 pins |
 | `boards/partitions/esp32s3_8mb_ota.csv` | Partition table |
+| `src/display/Display.*` | Adapted: Rrobs' own screen content, a display timeout setting and a `screen` console command |
 
 The copied code keeps Rrptr's `RRPTR_*` macro names (for example
 `RRPTR_MCU_ESP32`) so it can be compared with, and updated from, Rrptr
@@ -26,6 +27,8 @@ Rrptr's radio HAL is itself adapted from the radio HAL in openHop_modem
 MIT licence, by the openHop_modem project and its contributors. Its
 `receiving_packet()` is modelled on MeshCore's `CustomSX1262::isReceiving()`.
 
-## RadioLib
+## Libraries
 
-[RadioLib](https://github.com/jgromes/RadioLib) is used as a library (MIT).
+- [RadioLib](https://github.com/jgromes/RadioLib) (MIT)
+- [Adafruit SSD1306](https://github.com/adafruit/Adafruit_SSD1306) and
+  [Adafruit GFX](https://github.com/adafruit/Adafruit-GFX-Library) (BSD), for the OLED

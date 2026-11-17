@@ -14,6 +14,7 @@
 
 #include "board/Board.h"
 #include "console/Cli.h"
+#include "display/Display.h"
 #include "obs/ChannelStats.h"
 #include "obs/Publisher.h"
 #include "radio/Radio.h"
@@ -30,6 +31,9 @@ static char observer_id[65];
 static uint32_t chan_interval_ms = 60000;
 static uint32_t rx_frames = 0, rx_errors = 0;
 static uint32_t led_off_at = 0;
+// The last frame, for the display
+static uint32_t last_rx_ms = 0;
+static float last_rssi = 0, last_snr = 0;
 static bool mqtt_started = false;
 
 static void fail(const char* what, int code) {
@@ -153,11 +157,14 @@ static void handle_rx() {
 	if (len < 2) return;  // header byte only
 	rx_frames++;
 	float rssi = radio->packet_rssi(), snr = radio->packet_snr();
+	last_rx_ms = millis();
+	last_rssi = rssi;
+	last_snr = snr;
 	publisher.rx(buf, len, rssi, snr);
 	board.led(true);
 	led_off_at = millis() + LED_BLINK_MS;
 	if (cli::log_rx) Serial.printf("rx %3dB hdr %02x %6.1f dBm %5.2f dB%s\n", len, buf[0], rssi, snr,
-		publisher.connected() ? "" : " (not published: MQTT down)");
+		publisher.connected() ? "" : settings::current.mqtt_uri[0] ? " (not published: MQTT down)" : "");
 }
 
 static bool wifi_configured() { return settings::current.wifi_ssid[0] != 0; }
@@ -182,6 +189,34 @@ static void print_status(Print& out) {
 	else out.print("channel    measuring\r\n");
 }
 
+static void fill_display(display::Snapshot& d) {
+	const Settings& s = settings::current;
+	d.observer = observer_id;
+	d.chip = radio->chip_name();
+	d.freq_hz = s.freq_hz;
+	d.bw_hz = s.bw_hz;
+	d.sf = s.sf;
+	d.cr = s.cr;
+	if (!wifi_configured()) d.wifi = display::Snapshot::WIFI_OFF;
+	else if (WiFi.status() != WL_CONNECTED) d.wifi = display::Snapshot::WIFI_CONNECTING;
+	else {
+		d.wifi = display::Snapshot::WIFI_UP;
+		snprintf(d.ip, sizeof(d.ip), "%s", WiFi.localIP().toString().c_str());
+		d.wifi_rssi = WiFi.RSSI();
+	}
+	d.mqtt = !mqtt_configured() ? display::Snapshot::MQTT_OFF
+		: publisher.connected() ? display::Snapshot::MQTT_UP : display::Snapshot::MQTT_DOWN;
+	d.chan_ready = chan.ready();
+	d.noise_floor = chan.noise_floor();
+	d.util = chan.util_short();
+	d.rx_frames = rx_frames;
+	d.rx_errors = rx_errors;
+	d.has_last = rx_frames > 0;
+	d.last_age_s = (millis() - last_rx_ms) / 1000;
+	d.last_rssi = last_rssi;
+	d.last_snr = last_snr;
+}
+
 void setup() {
 	Serial.begin(115200);
 	delay(200);
@@ -193,6 +228,7 @@ void setup() {
 	Serial.printf("Observer id: %s\n", observer_id);
 	start_radio();
 	cli::begin(radio, print_status);
+	display::begin(settings::current.display_min, fill_display);
 	if (wifi_configured()) start_wifi();
 	else Serial.println("Wi-Fi: not configured; set wifi.ssid and wifi.pass on this console");
 	if (!mqtt_configured()) Serial.println("MQTT: not configured; set mqtt.uri on this console");
@@ -205,6 +241,7 @@ void loop() {
 	uint32_t now = millis();
 
 	cli::poll();
+	display::update();
 
 	switch (radio->poll()) {
 	case Radio::EVENT_RX_DONE: handle_rx(); break;

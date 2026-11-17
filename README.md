@@ -78,12 +78,32 @@ reboot
 | `set sync <hex>`, `set preamble <n>`, `set rxboost on\|off` | Sync word (Reticulum 0x12), preamble (18), SX126x boosted receive gain |
 | `set position <lat>,<lon>`, `set position off` | Observer position, published in its status |
 | `set chan <seconds>` | Channel report interval, 60 to 600 (or `1m` to `10m`) |
+| `set display <minutes>`, `set display on\|off` | How long the screen stays on after boot or a press of the PRG button (default 5 minutes); `on` keeps it on, `off` keeps it dark |
+| `screen` | Prints what the display shows |
 | `log on\|off` | The per-frame and per-minute log lines, until reboot |
 | `reboot` | Restart with the saved settings |
 | `reset` | Delete all saved settings (type it twice); the build defaults apply after a reboot |
 
 A value is the rest of the line, so Wi-Fi names and passwords may contain
 spaces; leave it empty to clear the setting. Passwords are echoed as `*`.
+
+## Display
+
+The Heltec V3's OLED shows:
+
+```
+rrobs-ec4088          observer id
+192.168.1.42 -52      IP address and Wi-Fi RSSI
+MQTT connected
+925.875 MHz SX1262    channel
+BW 250k SF9 CR4/5
+NF -89 dBm util 3%    noise floor, channel utilisation
+rx 152 err 0          frames received, receive errors
+last 4s -95/7.2dB     age, RSSI and SNR of the last frame
+```
+
+It goes dark after the `display` timeout to spare the OLED; press the PRG
+button to wake it.
 
 ## Layout
 
@@ -92,6 +112,7 @@ spaces; leave it empty to clear the setting. Passwords are echoed as `*`.
 | `src/main.cpp` | Setup and main loop |
 | `src/settings/Settings.*` | Settings in flash (NVS) over build defaults |
 | `src/console/Cli.*` | Serial console |
+| `src/display/Display.*` | OLED status screen (adapted from Rrptr) |
 | `src/obs/Publisher.*` | MQTT messages (ESP-IDF MQTT client: QoS 1, last will, reconnect, TLS and WebSockets by URI) |
 | `src/obs/ChannelStats.*` | Noise floor and utilisation |
 | `src/board/ObsBoard.cpp` | ESP32 board services |
@@ -99,7 +120,6 @@ spaces; leave it empty to clear the setting. Passwords are echoed as `*`.
 
 ## Planned
 
-- Status on the Heltec's OLED
 - Wi-Fi setup page and mDNS
 - Direct USB connection to `rradmon observe` (RNode protocol), and nRF52 boards
 - More boards (the radio code already supports LR1121 and LR2021)

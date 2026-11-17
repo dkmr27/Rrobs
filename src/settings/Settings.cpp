@@ -37,6 +37,10 @@
 #ifndef RROBS_CHAN_INTERVAL_S
 #define RROBS_CHAN_INTERVAL_S 60
 #endif
+// Minutes the screen stays on after boot or a button press; 0 always, -1 never
+#ifndef RROBS_DISPLAY_MIN
+#define RROBS_DISPLAY_MIN 5
+#endif
 static_assert(RROBS_CHAN_INTERVAL_S >= 60 && RROBS_CHAN_INTERVAL_S <= 600,
 	"RROBS_CHAN_INTERVAL_S must be from 60 to 600 seconds");
 
@@ -74,6 +78,7 @@ Settings defaults() {
 	s.lon = RROBS_LON;
 #endif
 	s.chan_interval_s = RROBS_CHAN_INTERVAL_S;
+	s.display_min = RROBS_DISPLAY_MIN;
 	return s;
 }
 
@@ -110,6 +115,7 @@ void load() {
 		s.lon = p.getDouble("lon", 0);
 	}
 	s.chan_interval_s = p.getUShort("chan", s.chan_interval_s);
+	s.display_min = p.getShort("display", s.display_min);
 	p.end();
 	stored = current;
 }
@@ -212,6 +218,18 @@ bool save_chan_interval(uint16_t seconds) {
 	if (ok) {
 		pending = true;
 		stored.chan_interval_s = seconds;
+	}
+	return ok;
+}
+
+bool save_display(int16_t minutes) {
+	Preferences p;
+	if (!open(p)) return false;
+	bool ok = p.putShort("display", minutes);
+	p.end();
+	if (ok) {
+		pending = true;
+		stored.display_min = minutes;
 	}
 	return ok;
 }

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "board/Board.h"
+#include "display/Display.h"
 #include "radio/Radio.h"
 #include "settings/Settings.h"
 
@@ -143,6 +144,9 @@ static void cmd_show() {
 	if (s.has_position) reply("position     %.6f,%.6f", s.lat, s.lon);
 	else reply("position     off");
 	reply("chan         %u s", s.chan_interval_s);
+	if (s.display_min < 0) reply("display      off");
+	else if (s.display_min == 0) reply("display      on");
+	else reply("display      %d min", s.display_min);
 	if (settings::pending) reply("Saved changes apply at the next reboot.");
 }
 
@@ -150,6 +154,7 @@ static void cmd_help() {
 	reply("show                        all settings (passwords only as set / not set)");
 	reply("status                      Wi-Fi, MQTT and radio state, counters");
 	reply("ver                         firmware version and board");
+	reply("screen                      what the display shows");
 	reply("set id <id>                 observer id: letters, digits . _ - (default: from the MAC)");
 	reply("set id default              back to the default id");
 	reply("set wifi.ssid <name>        Wi-Fi network (2.4 GHz); empty: no Wi-Fi");
@@ -165,6 +170,8 @@ static void cmd_help() {
 	reply("set position <lat>,<lon>    observer position, published in its status");
 	reply("set position off            no position");
 	reply("set chan <seconds>          channel report interval, 60 to 600 (or 1m to 10m)");
+	reply("set display <minutes>       screen on for this long after a button press");
+	reply("set display on|off          screen always on, or never");
 	reply("log on|off                  frame and status log lines (until reboot)");
 	reply("reboot                      restart and apply saved settings");
 	reply("reset                       delete all saved settings (asks to confirm)");
@@ -292,6 +299,17 @@ static void cmd_set(char* what, char* arg) {
 		saved(settings::save_chan_interval(v));
 		return;
 	}
+	if (!strcmp(what, "display")) {
+		long v;
+		if (!strcmp(value, "on")) v = 0;
+		else if (!strcmp(value, "off")) v = -1;
+		else if (!parse_long(value, v) || v < 1 || v > settings::DISPLAY_MAX_MIN) {
+			reply("Error: set display <minutes> (1 to 1440), on or off");
+			return;
+		}
+		saved(settings::save_display(v));
+		return;
+	}
 	reply("Error: unknown setting '%s' (type help)", what);
 }
 
@@ -314,6 +332,7 @@ static void run(char* text) {
 	if (!strcmp(cmd, "help") || !strcmp(cmd, "?")) cmd_help();
 	else if (!strcmp(cmd, "show")) cmd_show();
 	else if (!strcmp(cmd, "status")) { if (status_fn) status_fn(Serial); }
+	else if (!strcmp(cmd, "screen")) display::print_text(Serial);
 	else if (!strcmp(cmd, "ver") || !strcmp(cmd, "version")) {
 		reply("Rrobs %s on %s, radio %s", RROBS_VERSION, BOARD_NAME, radio ? radio->chip_name() : "none");
 	} else if (!strcmp(cmd, "set")) {
