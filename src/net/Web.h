@@ -27,6 +27,8 @@ namespace web {
 	bool setup_active();
 	const char* setup_ssid();
 	const char* setup_pass();
+	// Devices on the setup network, or -1 while it is closed
+	int setup_clients();
 
 	// Call when the observer joins its network: starts mDNS and the server
 	void on_connected();

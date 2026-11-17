@@ -177,6 +177,9 @@ static void print_status(Print& out) {
 	out.printf("observer   %s, up %lu s\r\n", observer_id, (unsigned long)(millis() / 1000));
 	out.printf("radio      %s %.3f MHz, %g kHz, SF%u, CR4/%u\r\n", radio->chip_name(), s.freq_hz / 1e6,
 		s.bw_hz / 1000.0, s.sf, s.cr);
+	if (web::setup_active())
+		out.printf("setup      %s open, %d device(s) on it, web at %s\r\n", web::setup_ssid(),
+			web::setup_clients(), WiFi.softAPIP().toString().c_str());
 	if (!wifi_configured()) out.print("wifi       not configured\r\n");
 	else if (WiFi.status() == WL_CONNECTED)
 		out.printf("wifi       connected, %s, RSSI %d dBm\r\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());

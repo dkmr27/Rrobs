@@ -5,6 +5,8 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_mac.h>
+#include <dhcpserver/dhcpserver.h>
+#include <esp_netif.h>
 #include <esp_random.h>
 
 #include "board/Board.h"
@@ -106,8 +108,16 @@ static String observer() {
 	return String(id);
 }
 
+// Requests over the setup network are logged, to see where setup gets stuck
+static void log_request() {
+	if (!via_setup()) return;
+	Serial.printf("Web: %s %s from %s\n", server.method() == HTTP_POST ? "POST" : "GET", server.uri().c_str(),
+		server.client().remoteIP().toString().c_str());
+}
+
 // ─── Status page ────────────────────────────────────────────
 static void handle_status() {
+	log_request();
 	if (via_setup()) { server.sendHeader("Location", "/settings"); server.send(302); return; }
 	String h = page_start("Rrobs");
 	h += "<h1>" + esc(observer()) + "</h1><p class=mut>Rrobs " RROBS_VERSION " on " BOARD_NAME "</p>";
@@ -224,6 +234,7 @@ static void settings_page(int code, const String& message, bool is_error) {
 }
 
 static void handle_settings_get() {
+	log_request();
 	if (!via_setup() && !settings::current.web_pass[0]) {
 		String h = page_start("Rrobs settings");
 		h += "<h1>" + esc(observer()) + "</h1><p>Settings can't be changed from the network until a web "
@@ -240,6 +251,7 @@ static void handle_settings_get() {
 struct Change { String name, value; };
 
 static void handle_settings_post() {
+	log_request();
 	if (!via_setup() && !settings::current.web_pass[0]) { server.send(403, "text/plain", "no web password set"); return; }
 	if (!may_change()) return;
 	if (server.arg("token") != token) { settings_page(400, "The page was out of date; nothing was saved. Try again.", true); return; }
@@ -310,6 +322,7 @@ static void handle_settings_post() {
 }
 
 static void handle_reboot() {
+	log_request();
 	if (!via_setup() && !settings::current.web_pass[0]) { server.send(403, "text/plain", "no web password set"); return; }
 	if (!may_change()) return;
 	if (server.arg("token") != token) { settings_page(400, "The page was out of date. Try again.", true); return; }
@@ -332,6 +345,7 @@ static void handle_reboot() {
 
 // Captive portal: any other address on the setup network goes to the settings
 static void handle_not_found() {
+	log_request();
 	if (via_setup()) {
 		server.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/settings");
 		server.send(302);
@@ -354,6 +368,25 @@ static void start_server() {
 }
 
 void begin(void (*status)(Print& out)) { status_fn = status; }
+
+// Makes the setup network's DHCP server name Rrobs as the DNS server. The
+// Arduino core does not, and without it a phone never finds the setup page by
+// itself: it marks the network "no internet" and may send the browser's
+// traffic over mobile data instead.
+static void offer_dns() {
+	esp_netif_t* ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+	if (!ap) return;
+	esp_netif_dns_info_t info = {};
+	info.ip.type = ESP_IPADDR_TYPE_V4;
+	info.ip.u_addr.ip4.addr = (uint32_t)WiFi.softAPIP();
+	dhcps_offer_t offer = OFFER_DNS;
+	esp_netif_dhcps_stop(ap);
+	esp_err_t err = esp_netif_set_dns_info(ap, ESP_NETIF_DNS_MAIN, &info);
+	if (err == ESP_OK)
+		err = esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER, &offer, sizeof(offer));
+	esp_netif_dhcps_start(ap);
+	if (err != ESP_OK) Serial.printf("Setup: could not offer DNS (0x%x)\n", err);
+}
 
 void start_setup() {
 	if (setup_on) return;
@@ -378,10 +411,22 @@ void start_setup() {
 			scan_options += "<option value=\"" + esc(ssid) + "\">";
 	}
 	WiFi.scanDelete();
+	static bool events = false;
+	if (!events) {
+		events = true;
+		WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { Serial.println("Setup: a device joined"); },
+			ARDUINO_EVENT_WIFI_AP_STACONNECTED);
+		WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+			Serial.printf("Setup: gave a device %s\n", IPAddress(info.wifi_ap_staipassigned.ip.addr).toString().c_str());
+		}, ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED);
+		WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { Serial.println("Setup: a device left"); },
+			ARDUINO_EVENT_WIFI_AP_STADISCONNECTED);
+	}
 	if (!WiFi.softAP(ap_ssid, ap_pass)) {
 		Serial.println("Setup: could not open the setup network");
 		return;
 	}
+	offer_dns();
 	dns.start(53, "*", WiFi.softAPIP());
 	start_server();
 	setup_on = true;
@@ -432,5 +477,6 @@ bool setup_active() { return setup_on; }
 const char* setup_ssid() { return ap_ssid; }
 const char* setup_pass() { return ap_pass; }
 const char* mdns_name() { return mdns_host; }
+int setup_clients() { return setup_on ? WiFi.softAPgetStationNum() : -1; }
 
 }
