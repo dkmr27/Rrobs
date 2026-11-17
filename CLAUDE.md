@@ -9,6 +9,6 @@ Receive-only LoRa observer firmware (PlatformIO, Arduino-ESP32 2.x) that publish
 
 ## Rules
 
-- `include/secrets.h` holds Wi-Fi and broker credentials and is git-ignored. Never commit it, and never write credentials into tracked files, commit messages or logs.
+- `include/secrets.h` (optional build defaults) holds Wi-Fi and broker credentials and is git-ignored. Never commit it, and never write credentials into tracked files, commit messages or logs.
 - The observer never transmits.
 - Repo is private (github.com/dkmr27/Rrobs); push only when the user says.

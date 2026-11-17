@@ -1,5 +1,7 @@
-// Copy this file to include/secrets.h (git-ignored) and fill it in.
-// Never commit secrets.h.
+// Optional build defaults. Rrobs can be set up entirely on the serial console
+// (type help); copy this file to include/secrets.h (git-ignored) only to build
+// these values in, so a freshly flashed board needs no setup. Settings saved
+// on the console take precedence. Never commit secrets.h.
 
 #pragma once
 
