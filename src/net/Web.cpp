@@ -10,6 +10,7 @@
 #include <esp_random.h>
 
 #include "board/Board.h"
+#include "log/Log.h"
 #include "settings/Settings.h"
 
 namespace web {
@@ -111,7 +112,7 @@ static String observer() {
 // Requests over the setup network are logged, to see where setup gets stuck
 static void log_request() {
 	if (!via_setup()) return;
-	Serial.printf("Web: %s %s from %s\n", server.method() == HTTP_POST ? "POST" : "GET", server.uri().c_str(),
+	rlog::printf("Web: %s %s from %s\n", server.method() == HTTP_POST ? "POST" : "GET", server.uri().c_str(),
 		server.client().remoteIP().toString().c_str());
 }
 
@@ -317,7 +318,7 @@ static void handle_settings_post() {
 			return;
 		}
 	}
-	Serial.printf("Web: %d setting%s saved\n", n, n == 1 ? "" : "s");
+	rlog::printf("Web: %d setting%s saved\n", n, n == 1 ? "" : "s");
 	settings_page(200, String(n) + (n == 1 ? " setting saved." : " settings saved."), false);
 }
 
@@ -339,7 +340,7 @@ static void handle_reboot() {
 	}
 	h += "</p></body></html>";
 	send_page(200, h);
-	Serial.println("Web: reboot requested");
+	rlog::println("Web: reboot requested");
 	reboot_at = millis() + 1000;
 }
 
@@ -385,7 +386,7 @@ static void offer_dns() {
 	if (err == ESP_OK)
 		err = esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER, &offer, sizeof(offer));
 	esp_netif_dhcps_start(ap);
-	if (err != ESP_OK) Serial.printf("Setup: could not offer DNS (0x%x)\n", err);
+	if (err != ESP_OK) rlog::printf("Setup: could not offer DNS (0x%x)\n", err);
 }
 
 void start_setup() {
@@ -414,16 +415,16 @@ void start_setup() {
 	static bool events = false;
 	if (!events) {
 		events = true;
-		WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { Serial.println("Setup: a device joined"); },
+		WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { rlog::println("Setup: a device joined"); },
 			ARDUINO_EVENT_WIFI_AP_STACONNECTED);
 		WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
-			Serial.printf("Setup: gave a device %s\n", IPAddress(info.wifi_ap_staipassigned.ip.addr).toString().c_str());
+			rlog::printf("Setup: gave a device %s\n", IPAddress(info.wifi_ap_staipassigned.ip.addr).toString().c_str());
 		}, ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED);
-		WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { Serial.println("Setup: a device left"); },
+		WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { rlog::println("Setup: a device left"); },
 			ARDUINO_EVENT_WIFI_AP_STADISCONNECTED);
 	}
 	if (!WiFi.softAP(ap_ssid, ap_pass)) {
-		Serial.println("Setup: could not open the setup network");
+		rlog::println("Setup: could not open the setup network");
 		return;
 	}
 	offer_dns();
@@ -431,7 +432,7 @@ void start_setup() {
 	start_server();
 	setup_on = true;
 	setup_since = millis();
-	Serial.printf("Setup: join Wi-Fi %s, password %s, then open http://%s/\n", ap_ssid, ap_pass,
+	rlog::printf("Setup: join Wi-Fi %s, password %s, then open http://%s/\n", ap_ssid, ap_pass,
 		WiFi.softAPIP().toString().c_str());
 }
 
@@ -440,7 +441,7 @@ static void stop_setup() {
 	WiFi.softAPdisconnect(true);
 	WiFi.mode(WIFI_STA);
 	setup_on = false;
-	Serial.println("Setup: network closed after 30 minutes");
+	rlog::println("Setup: network closed after 30 minutes");
 }
 
 void on_connected() {
@@ -455,12 +456,12 @@ void on_connected() {
 	}
 	if (host.length() > 63) host = host.substring(0, 63);
 	if (!MDNS.begin(host.c_str())) {
-		Serial.println("mDNS: could not start");
+		rlog::println("mDNS: could not start");
 		return;
 	}
 	MDNS.addService("http", "tcp", 80);
 	snprintf(mdns_host, sizeof(mdns_host), "%s", host.c_str());
-	Serial.printf("mDNS: http://%s.local/\n", mdns_host);
+	rlog::printf("mDNS: http://%s.local/\n", mdns_host);
 }
 
 void loop() {

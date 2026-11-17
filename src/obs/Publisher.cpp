@@ -5,6 +5,7 @@
 
 #include <WiFi.h>
 #include <mbedtls/base64.h>
+#include "log/Log.h"
 
 static const char* TAG_FMT = "[mqtt] ";
 
@@ -41,21 +42,21 @@ void Publisher::on_event(void* arg, esp_event_base_t, int32_t id, void* data) {
 	switch ((esp_mqtt_event_id_t)id) {
 	case MQTT_EVENT_CONNECTED:
 		p->_connected = true;
-		Serial.printf("%sconnected to %s as %s\n", TAG_FMT, p->_cfg.uri, p->_cfg.observer);
+		rlog::printf("%sconnected to %s as %s\n", TAG_FMT, p->_cfg.uri, p->_cfg.observer);
 		p->status(p->_last_rx, p->_last_err, p->_last_mv);
 		break;
 	case MQTT_EVENT_DISCONNECTED:
-		if (p->_connected) Serial.printf("%sdisconnected, retrying\n", TAG_FMT);
+		if (p->_connected) rlog::printf("%sdisconnected, retrying\n", TAG_FMT);
 		p->_connected = false;
 		break;
 	case MQTT_EVENT_ERROR: {
 		esp_mqtt_event_handle_t e = static_cast<esp_mqtt_event_handle_t>(data);
 		if (!e || !e->error_handle) break;
 		if (e->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED)
-			Serial.printf("%sbroker refused the connection (code %d): check user and password\n",
+			rlog::printf("%sbroker refused the connection (code %d): check user and password\n",
 				TAG_FMT, e->error_handle->connect_return_code);
 		else if (e->error_handle->error_type == MQTT_ERROR_TYPE_TCP_TRANSPORT)
-			Serial.printf("%scannot reach the broker at %s: check the address, firewall, and that this "
+			rlog::printf("%scannot reach the broker at %s: check the address, firewall, and that this "
 				"Wi-Fi network can reach it (guest networks are often isolated)\n", TAG_FMT, p->_cfg.uri);
 		break;
 	}

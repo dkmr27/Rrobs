@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "board/Board.h"
+#include "log/Log.h"
 
 // Lines are cut to the panel's width on purpose
 #pragma GCC diagnostic ignored "-Wformat-truncation"
@@ -76,11 +77,11 @@ void begin(int16_t timeout, void (*fill)(Snapshot&)) {
 	Wire.begin(BOARD_OLED_SDA, BOARD_OLED_SCL);
 	uint8_t error = probe();
 	if (error != 0) {
-		Serial.printf("Display: no OLED found at 0x%02x (error %u)\n", BOARD_OLED_ADDRESS, error);
+		rlog::printf("Display: no OLED found at 0x%02x (error %u)\n", BOARD_OLED_ADDRESS, error);
 		return;
 	}
 	if (!oled.begin(SSD1306_SWITCHCAPVCC, BOARD_OLED_ADDRESS, false, false)) {
-		Serial.println("Display: could not start the OLED");
+		rlog::println("Display: could not start the OLED");
 		return;
 	}
 	oled.setTextColor(SSD1306_WHITE);
@@ -132,7 +133,8 @@ static void format(char* buf, size_t len) {
 	case Snapshot::WIFI_CONNECTING: snprintf(lines[1], sizeof(lines[1]), "Wi-Fi connecting"); break;
 	case Snapshot::WIFI_UP:         snprintf(lines[1], sizeof(lines[1]), "%s %d", s.ip, s.wifi_rssi); break;
 	}
-	snprintf(lines[2], sizeof(lines[2]), "MQTT %s",
+	if (s.host) snprintf(lines[2], sizeof(lines[2]), "USB host attached");
+	else snprintf(lines[2], sizeof(lines[2]), "MQTT %s",
 		s.mqtt == Snapshot::MQTT_UP ? "connected" : s.mqtt == Snapshot::MQTT_DOWN ? "not connected" : "not set");
 	snprintf(lines[3], sizeof(lines[3]), "%.3f MHz %s", s.freq_hz / 1e6, s.chip);
 	snprintf(lines[4], sizeof(lines[4]), "BW %gk SF%u CR4/%u", s.bw_hz / 1000.0, s.sf, s.cr);

@@ -111,6 +111,32 @@ Passwords are never shown or sent back; leave a password field empty to keep
 it. A form with a mistake saves nothing. The page is plain HTTP, so use a web
 password you use nowhere else.
 
+## Direct USB: `rradmon observe -port`
+
+Rrobs also works as a receive-only RNode on its USB serial port, so Rradmon
+can use it like one, without Wi-Fi or a broker on the board:
+
+```
+rradmon observe -port COM29 -id my-observer -mqtt ... -freq 925875000 -bw 250000 -sf 9 -cr 5
+rradmon run -port COM29 -db rradmon.db
+```
+
+It answers the part of the RNode protocol Rradmon uses (detect, version,
+radio settings, promiscuous mode) and sends every frame with its RSSI and
+SNR, and a channel report each second. Rradmon reports it as "RNode 0.2
+ESP32": the version is Rrobs' own.
+
+- The channel Rradmon asks for applies until it disconnects; it is not saved.
+  Afterwards Rrobs goes back to its saved channel.
+- While Rradmon is attached, Rrobs writes nothing else to the port and does not
+  publish frames or channel reports over MQTT itself (its status still goes
+  out), so nothing is counted twice. The display shows "USB host attached".
+- Promiscuous mode is always on: Rrobs only sends raw frames, so Rradmon
+  refuses `-promisc=false` with a clear message. It is not needed with Rrobs.
+- Typing a console command also ends host mode.
+- The Heltec V3's USB chip resets the board when the port is opened or
+  closed. Rradmon allows for it; Rrobs is listening again a few seconds after.
+
 ## Display
 
 The Heltec V3's OLED shows:
@@ -138,6 +164,8 @@ button to wake it.
 | `src/console/Cli.*` | Serial console |
 | `src/display/Display.*` | OLED status screen (adapted from Rrptr) |
 | `src/net/Web.*` | Web page, setup network, mDNS |
+| `src/host/Host.*` | Direct USB host mode (RNode protocol subset) |
+| `src/log/Log.*` | Log lines, silenced while a host is attached |
 | `src/settings/Edit.cpp` | Setting checks shared by the console and the web page |
 | `src/obs/Publisher.*` | MQTT messages (ESP-IDF MQTT client: QoS 1, last will, reconnect, TLS and WebSockets by URI) |
 | `src/obs/ChannelStats.*` | Noise floor and utilisation |
@@ -146,7 +174,7 @@ button to wake it.
 
 ## Planned
 
-- Direct USB connection to `rradmon observe` (RNode protocol), and nRF52 boards
+- nRF52 boards (USB host mode only, no Wi-Fi)
 - More boards (the radio code already supports LR1121 and LR2021)
 
 ## Licence

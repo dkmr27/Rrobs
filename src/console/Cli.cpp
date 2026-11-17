@@ -6,6 +6,7 @@
 
 #include "board/Board.h"
 #include "display/Display.h"
+#include "host/Host.h"
 #include "net/Web.h"
 #include "radio/Radio.h"
 #include "settings/Settings.h"
@@ -180,6 +181,10 @@ static void run(char* text) {
 void poll() {
 	while (Serial.available()) {
 		char c = Serial.read();
+		// KISS frames from a host share the port with typed commands
+		if (host::feed((uint8_t)c)) continue;
+		// Typing ends host mode, so the reply can be seen
+		if (host::attached()) host::detach();
 		if (c == '\r' || c == '\n') {
 			// CR LF counts once
 			bool second = (c == '\n' && last_char == '\r');

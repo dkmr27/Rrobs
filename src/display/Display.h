@@ -32,6 +32,7 @@ namespace display {
 		float    last_rssi, last_snr;
 		const char* mdns;           // name without .local, or empty
 		bool     setup;             // setup network open
+		bool     host;              // a host is attached over USB
 		const char* setup_ssid;
 		const char* setup_pass;
 	};
