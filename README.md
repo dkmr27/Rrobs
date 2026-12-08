@@ -7,7 +7,26 @@ reassembles, parses, deduplicates across observers and stores.
 
 It never transmits.
 
-Status: 0.2.0. Board: Heltec WiFi LoRa 32 V3 (ESP32-S3, SX1262).
+Status: 0.2.0. Tested on the Heltec WiFi LoRa 32 V3; the other ESP32-S3
+SX1262 boards below build and await testing on hardware.
+
+## Boards
+
+| Environment | Board | Screen | Button | Tested |
+| --- | --- | --- | --- | --- |
+| `heltec_v3_sx1262` | Heltec WiFi LoRa 32 V3 | OLED | PRG | yes |
+| `heltec_v4_sx1262` | Heltec WiFi LoRa 32 V4 (V4.2 and V4.3, not the R8) | OLED | PRG | not yet |
+| `heltec_v4r8_sx1262` | Heltec WiFi LoRa 32 V4 R8 | OLED | PRG | not yet |
+| `lilygo_t3s3_sx1262` | LilyGO T3S3 V1.2, SX1262 version | OLED | BOOT | not yet |
+| `xiao_s3_sx1262` | Seeed XIAO ESP32-S3 + Wio-SX1262 kit (B2B connector) | none | the kit's user button | not yet |
+| `xiao_s3_sx1262_alt` | Seeed XIAO ESP32-S3 + SX1262 on the outer pins | none | D0 | not yet |
+
+The pins of each come from Rrptr, where they are in use. Below, "the
+button" means the one in this table. On the Heltec V4 the front-end module's
+receive amplifier is always on.
+
+On the Heltec V3 the serial console is the board's USB serial chip. On every
+other board it is the ESP32-S3's own USB port.
 
 ## What it publishes
 
@@ -36,6 +55,10 @@ Requires [PlatformIO](https://platformio.org/).
 pio run -e heltec_v3_sx1262 -t upload --upload-port COMx
 pio device monitor -p COMx
 ```
+
+Use the environment for your board from the table above. If an ESP32-S3
+board with its own USB port does not take an upload, hold BOOT while
+plugging it in, then upload again.
 
 Then set it up from a phone (setup mode, below) or on the serial console.
 Nothing needs to be compiled in.
@@ -80,9 +103,9 @@ reboot
 | `set sync <hex>`, `set preamble <n>`, `set rxboost on\|off` | Sync word (Reticulum 0x12), preamble (18), SX126x boosted receive gain |
 | `set position <lat>,<lon>`, `set position off` | Observer position, published in its status |
 | `set chan <seconds>` | Channel report interval, 60 to 600 (or `1m` to `10m`) |
-| `set display <minutes>`, `set display on\|off` | How long the screen stays on after boot or a press of the PRG button (default 5 minutes); `on` keeps it on, `off` keeps it dark |
-| `screen` | Prints what the display shows |
-| `setup` | Opens the setup Wi-Fi network, as holding the PRG button for 5 s does |
+| `set display <minutes>`, `set display on\|off` | How long the screen stays on after boot or a press of the button (default 5 minutes); `on` keeps it on, `off` keeps it dark |
+| `screen` | Prints what the display shows, also on boards without one |
+| `setup` | Opens the setup Wi-Fi network, as holding the button for 5 s does |
 | `log on\|off` | The per-frame and per-minute log lines, until reboot |
 | `reboot` | Restart with the saved settings |
 | `reset` | Delete all saved settings (type it twice); the build defaults apply after a reboot |
@@ -93,9 +116,10 @@ spaces; leave it empty to clear the setting. Passwords are echoed as `*`.
 ## Setup mode and web page
 
 With no Wi-Fi network set, Rrobs opens its own network, `Rrobs-setup-XXXX`,
-with a random password shown on the display and the console. Join it from a
+with a random password shown on the display and the console (a board without
+a screen shows it only on the console). Join it from a
 phone; the settings page opens (or browse to `http://192.168.4.1`). Choose
-your network, fill in the broker, save and reboot. Hold the PRG button for 5
+your network, fill in the broker, save and reboot. Hold the button for 5
 seconds (or type `setup`) to open setup mode again later; it closes after 30
 minutes once Rrobs is on its network, and at the next reboot.
 
@@ -136,10 +160,12 @@ ESP32": the version is Rrobs' own.
 - Typing a console command also ends host mode.
 - The Heltec V3's USB chip resets the board when the port is opened or
   closed. Rradmon allows for it; Rrobs is listening again a few seconds after.
+  The other boards use the ESP32-S3's own USB port; whether opening it resets
+  them is not tested yet.
 
 ## Display
 
-The Heltec V3's OLED shows:
+On boards with an OLED it shows:
 
 ```
 rrobs-ec4088.local    mDNS name (the observer id if too long)
@@ -152,8 +178,8 @@ rx 152 err 0          frames received, receive errors
 last 4s -95/7.2dB     age, RSSI and SNR of the last frame
 ```
 
-It goes dark after the `display` timeout to spare the OLED; press the PRG
-button to wake it.
+It goes dark after the `display` timeout to spare the OLED; press the button
+to wake it.
 
 ## Layout
 
@@ -175,7 +201,7 @@ button to wake it.
 ## Planned
 
 - nRF52 boards (USB host mode only, no Wi-Fi)
-- More boards (the radio code already supports LR1121 and LR2021)
+- Boards with other radios (the radio code already supports LR1121 and LR2021)
 
 ## Licence
 
